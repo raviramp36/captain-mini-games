@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#080817" />
+  <title>Orbit Painter — Captain Mini Game</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080817;
+      --panel: rgba(10, 12, 30, .72);
+      --line: rgba(255,255,255,.16);
+      --text: #f8fbff;
+      --muted: rgba(248,251,255,.72);
+      --cyan: #38f8ff;
+      --pink: #ff4fd8;
+      --gold: #ffd166;
+      --green: #70ff9b;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      user-select: none;
+      touch-action: none;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+    }
+
+    #wrap {
+      position: relative;
+      width: min(100vw, 1200px);
+      height: min(100vh, 760px);
+      min-height: 520px;
+      overflow: hidden;
+      border-radius: 28px;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(56,248,255,.22), transparent 30%),
+        radial-gradient(circle at 90% 80%, rgba(255,79,216,.20), transparent 35%),
+        linear-gradient(145deg, #070716, #10102d 55%, #070716);
+      box-shadow: 0 30px 100px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.08);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: absolute;
+      inset: 16px 16px auto 16px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(7, 8, 22, .58);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 12px 30px rgba(0,0,0,.22);
+      font-size: 13px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .pill b {
+      color: white;
+      font-weight: 800;
+    }
+
+    .hint {
+      padding: 9px 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 999px;
+      background: rgba(7, 8, 22, .38);
+      backdrop-filter: blur(10px);
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      z-index: 4;
+      padding: 22px;
+      background: radial-gradient(circle at center, rgba(12,14,36,.35), rgba(4,5,15,.76));
+      transition: opacity .2s ease, visibility .2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .card {
+      width: min(560px, 94vw);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 28px;
+      padding: 26px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.045)),
+        rgba(9, 10, 28, .78);
+      box-shadow: 0 24px 90px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.06);
+      backdrop-filter: blur(18px);
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 11px;
+      border-radius: 999px;
+      color: #dffcff;
+      background: rgba(56,248,255,.10);
+      border: 1px solid rgba(56,248,255,.22);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 16px 0 8px;
+      font-size: clamp(34px, 7vw, 64px);
+      line-height: .92;
+      letter-spacing: -.06em;
+    }
+
+    h1 span {
+      background: linear-gradient(90deg, var(--cyan), #fff, var(--pink), var(--gold));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 35px rgba(56,248,255,.18);
+    }
+
+    p {
+      margin: 12px auto 0;
+      max-width: 45ch;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 15px;
+    }
+
+    .rules {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 20px 0;
+      text-align: left;
+    }
+
+    .rule {
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      font-size: 13px;
+      color: rgba(255,255,255,.78);
+    }
+
+    .rule b {
+      display: block;
+      margin-bottom: 4px;
+      color: white;
+      font-size: 14px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 20px;
+      color: #071018;
+      background: linear-gradient(90deg, var(--cyan), var(--green), var(--gold));
+      font-weight: 900;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: 0 14px 34px rgba(56,248,255,.20);
+    }
+
+    button:active { transform: translateY(1px) scale(.99); }
+
+    .small {
+      margin-top: 12px !important;
+      font-size: 12px !important;
+      color: rgba(255,255,255,.58) !important;
+    }
+
+    @media (max-width: 720px) {
+      #wrap { min-height: 100vh; border-radius: 0; }
+      .hud { inset: 12px 12px auto 12px; }
+      .pill { padding: 8px 9px; font-size: 12px; }
+      .hint { display: none; }
+      .card { padding: 22px 18px; }
+      .rules { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main id="wrap" aria-label="Orbit Painter game">
+    <canvas id="game" aria-hidden="true"></canvas>
+
+    <section class="hud" aria-hidden="true">
+      <div class="stats">
+        <div class="pill">Score <b id="score">0</b></div>
+        <div class="pill">Best <b id="best">0</b></div>
+        <div class="pill">Level <b id="level">1</b></div>
+        <div class="pill">Lives <b id="lives">3</b></div>
+        <div class="pill">Shield <b id="shield">0s</b></div>
+      </div>
+      <div class="hint">Mouse / touch to steer · Space to start · P to pause</div>
+    </section>
+
+    <section class="overlay" id="overlay">
+      <div class="card">
+        <div class="eyebrow">⚡ Captain mini game</div>
+        <h1><span>Orbit Painter</span></h1>
+        <p id="overlayText">Steer the glowing comet through falling color drops. Each drop paints a hidden kinetic mural — avoid static bugs and build the longest streak.</p>
+        <div class="rules" id="rules">
+          <div class="rule"><b>Collect</b>Color drops score points and paint the mural.</div>
+          <div class="rule"><b>Dodge</b>Grey static bugs break your streak and cost a life.</div>
+          <div class="rule"><b>Upgrade</b>Stars grant shield time; higher levels get faster.</div>
+        </div>
+        <button id="primaryBtn" type="button">Start painting</button>
+        <p class="small" id="finalLine">High score is saved on this device.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const overlay = document.getElementById('overlay');
+      const overlayText = document.getElementById('overlayText');
+      const rules = document.getElementById('rules');
+      const primaryBtn = document.getElementById('primaryBtn');
+      const finalLine = document.getElementById('finalLine');
+      const $ = id => document.getElementById(id);
+
+      const state = {
+        mode: 'menu',
+        w: 0,
+        h: 0,
+        dpr: 1,
+        time: 0,
+        last: 0,
+        score: 0,
+        best: Number(localStorage.getItem('orbitPainterBest') || 0),
+        lives: 3,
+        level: 1,
+        combo: 0,
+        streak: 0,
+        shield: 0,
+        shake: 0,
+        spawnDrop: 0,
+        spawnBug: 0,
+        spawnStar: 4.5,
+        targetX: 0,
+        targetY: 0,
+        keys: Object.create(null),
+        tiles: [],
+        stars: [],
+        player: null,
+        drops: [],
+        bugs: [],
+        particles: [],
+        ribbons: []
+      };
+
+      const palette = ['#38f8ff', '#ff4fd8', '#ffd166', '#70ff9b', '#8a7dff', '#ff7a59', '#ffffff'];
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.w = Math.max(320, rect.width);
+        state.h = Math.max(420, rect.height);
+        canvas.width = Math.floor(state.w * state.dpr);
+        canvas.height = Math.floor(state.h * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        state.targetX = state.w / 2;
+        state.targetY = state.h / 2;
+        makeTiles();
+        makeStars();
+        if (!state.player) resetPlayer();
+      }
+
+      function makeTiles() {
+        const size = Math.max(24, Math.round(Math.min(state.w, state.h) / 18));
+        const cols = Math.ceil(state.w / size) + 1;
+        const rows = Math.ceil(state.h / size) + 1;
+        state.tiles = [];
+        for (let y = -1; y < rows; y++) {
+          for (let x = -1; x < cols; x++) {
+            state.tiles.push({
+              x: x * size,
+              y: y * size,
+              s: size,
+              hue: Math.random() * 360,
+              val: Math.random() * 0.08,
+              pulse: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      }
+
+      function makeStars() {
+        const count = Math.round((state.w * state.h) / 15000);
+        state.stars = Array.from({ length: count }, () => ({
+          x: Math.random() * state.w,
+          y: Math.random() * state.h,
+          r: Math.random() * 1.7 + .3,
+          tw: Math.random() * Math.PI * 2,
+          v: Math.random() * 12 + 4
+        }));
+      }
+
+      function resetPlayer() {
+        state.player = {
+          x: state.w / 2,
+          y: state.h * .72,
+          vx: 0,
+          vy: 0,
+          r: 17,
+          angle: 0,
+          trail: []
+        };
+        state.targetX = state.player.x;
+        state.targetY = state.player.y;
+      }
+
+      function start() {
+        state.mode = 'playing';
+        state.score = 0;
+        state.lives = 3;
+        state.level = 1;
+        state.combo = 0;
+        state.streak = 0;
+        state.shield = 0;
+        state.shake = 0;
+        state.spawnDrop = 0;
+        state.spawnBug = 1.4;
+        state.spawnStar = 5;
+        state.drops.length = 0;
+        state.bugs.length = 0;
+        state.particles.length = 0;
+        state.ribbons.length = 0;
+        state.tiles.forEach(t => { t.val = Math.random() * .05; t.pulse = Math.random() * Math.PI * 2; });
+        resetPlayer();
+        overlay.classList.add('hidden');
+        updateHud();
+      }
+
+      function gameOver() {
+        state.mode = 'gameover';
+        if (state.score > state.best) {
+          state.best = state.score;
+          localStorage.setItem('orbitPainterBest', String(state.best));
+        }
+        overlayText.textContent = `Nice run. You painted ${state.score} points and reached level ${state.level}.`;
+        rules.innerHTML = `
+          <div class="rule"><b>Best</b>${state.best} points</div>
+          <div class="rule"><b>Longest streak</b>${state.streak} drops</div>
+          <div class="rule"><b>Next goal</b>Beat your own mural.</div>
+        `;
+        primaryBtn.textContent = 'Play again';
+        finalLine.textContent = 'Tip: chain color drops quickly for combo multipliers.';
+        overlay.classList.remove('hidden');
+        updateHud();
+      }
+
+      function togglePause() {
+        if (state.mode === 'playing') {
+          state.mode = 'paused';
+          overlayText.textContent = 'Paused. The mural is waiting.';
+          rules.innerHTML = `<div class="rule"><b>Resume</b>Press Space or tap the button.</div>`;
+          primaryBtn.textContent = 'Resume';
+          finalLine.textContent = 'Your score and mural are preserved.';
+          overlay.classList.remove('hidden');
+        } else if (state.mode === 'paused') {
+          state.mode = 'playing';
+          state.last = performance.now();
+          overlay.classList.add('hidden');
+        }
+      }
+
+      function updateHud() {
+        $('score').textContent = state.score;
+        $('best').textContent = state.best;
+        $('level').textContent = state.level;
+        $('lives').textContent = '♥'.repeat(Math.max(0, state.lives)) || '0';
+        $('shield').textContent = state.shield > 0 ? `${Math.ceil(state.shield)}s` : '0s';
+      }
+
+      function rand(min, max) { return min + Math.random() * (max - min); }
+      function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function dist(a, b, c, d) { const x = a - c, y = b - d; return Math.hypot(x, y); }
+
+      function burst(x, y, color, count = 18, power = 120) {
+        for (let i = 0; i < count; i++) {
+          const a = rand(0, Math.PI * 2);
+          const sp = rand(power * .25, power);
+          state.particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            r: rand(1.5, 4.5),
+            life: rand(.35, .85),
+            max: 1,
+            color,
+            spin: rand(-5, 5)
+          });
+        }
+      }
+
+      function ribbon(x, y, color) {
+        state.ribbons.push({ x, y, color, life: 1, max: 1, r: rand(30, 58) });
+      }
+
+      function spawnDrop() {
+        const edge = Math.random();
+        let x, y;
+        if (edge < .25) { x = rand(20, state.w - 20); y = -20; }
+        else if (edge < .5) { x = rand(20, state.w - 20); y = state.h + 20; }
+        else if (edge < .75) { x = -20; y = rand(80, state.h - 80); }
+        else { x = state.w + 20; y = rand(80, state.h - 80); }
+
+        const hue = palette[(Math.random() * palette.length) | 0];
+        state.drops.push({
+          x, y,
+          vx: rand(-35, 35) + (x < state.w / 2 ? 15 : -15),
+          vy: rand(30, 70) + state.level * 5,
+          r: rand(9, 15),
+          color: hue,
+          spin: rand(-2, 2),
+          phase: rand(0, Math.PI * 2)
+        });
+      }
+
+      function spawnBug() {
+        const fromBottom = Math.random() > .35;
+        const x = fromBottom ? rand(25, state.w - 25) : (Math.random() < .5 ? -30 : state.w + 30);
+        const y = fromBottom ? state.h + 30 : rand(90, state.h - 90);
+        const speed = rand(65, 110) + state.level * 8;
+        state.bugs.push({
+          x, y,
+          vx: (state.w / 2 - x) * .12 + rand(-25, 25),
+          vy: (state.h / 2 - y) * .10 + (fromBottom ? -speed : rand(-30, 30)),
+          r: rand(15, 24),
+          phase: rand(0, Math.PI * 2)
+        });
+      }
+
+      function spawnStar() {
+        const x = rand(30, state.w - 30);
+        const y = -25;
+        state.drops.push({
+          x, y,
+          vx: rand(-20, 20),
+          vy: rand(50, 90),
+          r: 12,
+          color: '#ffffff',
+          star: true,
+          phase: 0
+        });
+      }
+
+      function paintMural(x, y, color) {
+        const tile = state.tiles.find(t => Math.abs(t.x + t.s / 2 - x) < t.s && Math.abs(t.y + t.s / 2 - y) < t.s);
+        if (!tile) return;
+        tile.val = Math.min(.95, tile.val + .18 + state.combo * .006);
+        tile.pulse = state.time * 4;
+        const h = state.h;
+        state.ribbons.forEach(r => {
+          r.life = Math.min(1, r.life + .05);
+        });
+      }
+
+      function update(dt) {
+        state.time += dt;
+        if (state.mode !== 'playing') {
+          updateVisuals(dt);
+          return;
+        }
+
+        const p = state.player;
+        const speed = 420 + state.level * 18;
+        let ax = 0, ay = 0;
+        if (state.keys.ArrowLeft || state.keys.KeyA) ax -= 1;
+        if (state.keys.ArrowRight || state.keys.KeyD) ax += 1;
+        if (state.keys.ArrowUp || state.keys.KeyW) ay -= 1;
+        if (state.keys.ArrowDown || state.keys.KeyS) ay += 1;
+
+        if (ax || ay) {
+          const len = Math.hypot(ax, ay) || 1;
+          p.vx += (ax / len) * speed * dt * 3.2;
+          p.vy += (ay / len) * speed * dt * 3.2;
+        } else {
+          p.vx += (state.targetX - p.x) * 5.5 * dt;
+          p.vy += (state.targetY - p.y) * 5.5 * dt;
+        }
+
+        p.vx *= Math.pow(.86, dt * 8);
+        p.vy *= Math.pow(.86, dt * 8);
+        p.x = clamp(p.x + p.vx * dt, p.r + 6, state.w - p.r - 6);
+        p.y = clamp(p.y + p.vy * dt, p.r + 42, state.h - p.r - 8);
+        p.angle = Math.atan2(p.vy, p.vx);
+        p.trail.push({ x: p.x, y: p.y, life: .55 });
+        if (p.trail.length > 26) p.trail.shift();
+
+        state.shield = Math.max(0, state.shield - dt);
+        state.shake = Math.max(0, state.shake - dt * 18);
+
+        state.spawnDrop -= dt;
+        state.spawnBug -= dt;
+        state.spawnStar -= dt;
+        const dropInterval = clamp(.72 - state.level * .035, .28, .72);
+        if (state.spawnDrop <= 0) {
+          spawnDrop();
+          state.spawnDrop = dropInterval * rand(.55, 1.15);
+        }
+        if (state.spawnBug <= 0) {
+          spawnBug();
+          state.spawnBug = clamp(2.0 - state.level * .08, .85, 2.0) * rand(.8, 1.25);
+        }
+        if (state.spawnStar <= 0) {
+          spawnStar();
+          state.spawnStar = rand(6, 10);
+        }
+
+        for (const d of state.drops) {
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.vy += 8 * dt;
+          d.phase += dt * 4;
+          if (dist(p.x, p.y, d.x, d.y) < p.r + d.r + 3) {
+            if (d.star) {
+              state.shield = Math.min(12, state.shield + 5);
+              state.score += 25;
+              burst(d.x, d.y, '#ffffff', 28, 180);
+              ribbon(d.x, d.y, '#ffffff');
+            } else {
+              state.combo += 1;
+              state.streak = Math.max(state.streak, state.combo);
+              const gain = 10 + Math.min(40, state.combo * 2);
+              state.score += gain;
+              burst(d.x, d.y, d.color, 20 + Math.min(18, state.combo), 140);
+              paintMural(d.x, d.y, d.color);
+              ribbon(d.x, d.y, d.color);
+            }
+            state.level = 1 + Math.floor(state.score / 120);
+            updateHud();
+            d.dead = true;
+          }
+          if (d.y > state.h + 60 || d.x < -80 || d.x > state.w + 80) d.dead = true;
+        }
+        state.drops = state.drops.filter(d => !d.dead);
+
+        for (const b of state.bugs) {
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.phase += dt * 5;
+          const hit = dist(p.x, p.y, b.x, b.y) < p.r + b.r - 2;
+          if (hit) {
+            if (state.shield > 0) {
+              state.shield = Math.max(0, state.shield - 2.5);
+              burst(b.x, b.y, '#ffffff', 30, 210);
+              b.dead = true;
+            } else {
+              state.lives -= 1;
+              state.combo = 0;
+              state.shake = 18;
+              burst(p.x, p.y, '#ff4f6d', 34, 220);
+              p.x = state.w / 2;
+              p.y = state.h * .72;
+              p.vx = p.vy = 0;
+              state.drops.length = 0;
+              updateHud();
+              b.dead = true;
+              if (state.lives <= 0) {
+                gameOver();
+                return;
+              }
+            }
+          }
+          if (b.y < -80 || b.y > state.h + 80 || b.x < -90 || b.x > state.w + 90) b.dead = true;
+        }
+        state.bugs = state.bugs.filter(b => !b.dead);
+
+        for (const part of state.particles) {
+          part.life -= dt;
+          part.x += part.vx * dt;
+          part.y += part.vy * dt;
+          part.vx *= Math.pow(.94, dt * 8);
+          part.vy *= Math.pow(.94, dt * 8);
+          part.vy += 20 * dt;
+        }
+        state.particles = state.particles.filter(p => p.life > 0);
+
+        for (const r of state.ribbons) r.life -= dt * .55;
+        state.ribbons = state.ribbons.filter(r => r.life > 0);
+      }
+
+      function updateVisuals(dt) {
+        state.time += dt;
+        for (const t of state.tiles) t.pulse += dt * .5;
+        for (const s of state.stars) s.y += s.v * dt;
+        for (const part of state.particles) {
+          part.life -= dt;
+          part.x += part.vx * dt;
+          part.y += part.vy * dt;
+        }
+        state.particles = state.particles.filter(p => p.life > 0);
+        for (const r of state.ribbons) r.life -= dt * .5;
+        state.ribbons = state.ribbons.filter(r => r.life > 0);
+      }
+
+      function drawBackground() {
+        const g = ctx.createLinearGradient(0, 0, state.w, state.h);
+        g.addColorStop(0, '#080817');
+        g.addColorStop(.5, '#10102d');
+        g.addColorStop(1, '#060711');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, state.w, state.h);
+
+        for (const s of state.stars) {
+          const a = .25 + Math.sin(state.time * 2 + s.tw) * .18;
+          ctx.globalAlpha = clamp(a, .08, .7);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const t of state.tiles) {
+          const pulse = .5 + .5 * Math.sin(t.pulse);
+          const alpha = t.val * (.35 + pulse * .25);
+          if (alpha < .015) continue;
+          const grad = ctx.createRadialGradient(t.x + t.s * .5, t.y + t.s * .5, 2, t.x + t.s * .5, t.y + t.s * .5, t.s * .8);
+          grad.addColorStop(0, `hsla(${t.hue}, 100%, 62%, ${alpha})`);
+          grad.addColorStop(1, `hsla(${t.hue}, 100%, 62%, 0)`);
+          ctx.fillStyle = grad;
+          ctx.fillRect(t.x, t.y, t.s, t.s);
+        }
+
+        for (const r of state.ribbons) {
+          const a = Math.max(0, r.life) * .16;
+          ctx.strokeStyle = r.color;
+          ctx.globalAlpha = a;
+          ctx.lineWidth = 10 + (1 - r.life) * 8;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.r * (1.2 - r.life * .4), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      function drawPlayer() {
+        const p = state.player;
+        for (let i = 0; i < p.trail.length; i++) {
+          const tr = p.trail[i];
+          const a = i / p.trail.length;
+          ctx.globalAlpha = a * .35;
+          ctx.fillStyle = state.shield > 0 ? '#ffffff' : '#38f8ff';
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, p.r * (.25 + a * .75), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        const glow = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.r * 3.2);
+        glow.addColorStop(0, state.shield > 0 ? 'rgba(255,255,255,.95)' : 'rgba(56,248,255,.85)');
+        glow.addColorStop(.35, state.shield > 0 ? 'rgba(255,255,255,.32)' : 'rgba(255,79,216,.24)');
+        glow.addColorStop(1, 'rgba(56,248,255,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = state.shield > 0 ? '#ffffff' : '#dffcff';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = state.shield > 0 ? '#ffd166' : '#38f8ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r + 3 + Math.sin(state.time * 8) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      function drawDrop(d) {
+        ctx.save();
+        ctx.translate(d.x, d.y);
+        ctx.rotate(d.phase + d.spin * state.time);
+        if (d.star) {
+          ctx.shadowColor = '#ffffff';
+          ctx.shadowBlur = 22;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = -Math.PI / 2 + i * Math.PI / 5;
+            const r = i % 2 === 0 ? 13 : 5;
+            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.shadowColor = d.color;
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = d.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, d.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = .75;
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          ctx.beginPath();
+          ctx.arc(-d.r * .28, -d.r * .28, d.r * .25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      function drawBug(b) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.phase * .25);
+        ctx.shadowColor = '#ff4f6d';
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = '#d8d8e6';
+        ctx.fillStyle = 'rgba(15,16,28,.95)';
+        ctx.lineWidth = 2;
+        const spikes = 9;
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+          const a = i / (spikes * 2) * Math.PI * 2;
+          const r = i % 2 === 0 ? b.r : b.r * .55;
+          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,79,109,.7)';
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + b.phase;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * b.r * 1.35, Math.sin(a) * b.r * 1.35);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        for (const p of state.particles) {
+          const a = clamp(p.life / p.max, 0, 1);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (.6 + a), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawScanline() {
+        const y = (state.time * 55) % state.h;
+        const grad = ctx.createLinearGradient(0, y - 40, 0, y + 40);
+        grad.addColorStop(0, 'rgba(56,248,255,0)');
+        grad.addColorStop(.5, 'rgba(56,248,255,.055)');
+        grad.addColorStop(1, 'rgba(56,248,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, y - 40, state.w, 80);
+      }
+
+      function render() {
+        ctx.save();
+        if (state.shake > 0) {
+          ctx.translate(rand(-state.shake, state.shake), rand(-state.shake, state.shake));
+        }
+        drawBackground();
+        for (const d of state.drops) drawDrop(d);
+        for (const b of state.bugs) drawBug(b);
+        drawParticles();
+        if (state.player && state.mode !== 'menu') drawPlayer();
+        drawScanline();
+        ctx.restore();
+
+        if (state.mode === 'paused') {
+          ctx.fillStyle = 'rgba(0,0,0,.18)';
+          ctx.fillRect(0, 0, state.w, state.h);
+        }
+      }
+
+      function loop(now) {
+        if (!state.last) state.last = now;
+        const dt = Math.min(.033, (now - state.last) / 1000);
+        state.last = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      function setTargetFromEvent(e) {
+        const rect = canvas.getBoundingClientRect();
+        const point = e.touches ? e.touches[0] : e;
+        state.targetX = clamp(point.clientX - rect.left, 0, state.w);
+        state.targetY = clamp(point.clientY - rect.top, 0, state.h);
+      }
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('pointermove', setTargetFromEvent, { passive: true });
+      window.addEventListener('pointerdown', e => {
+        setTargetFromEvent(e);
+        if (state.mode === 'menu' || state.mode === 'gameover') start();
+      }, { passive: true });
+
+      window.addEventListener('keydown', e => {
+        state.keys[e.code] = true;
+        if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
+        if (e.code === 'Space') {
+          if (state.mode === 'menu' || state.mode === 'gameover') start();
+          else togglePause();
+        }
+        if (e.code === 'KeyP') togglePause();
+      });
+      window.addEventListener('keyup', e => { state.keys[e.code] = false; });
+
+      primaryBtn.addEventListener('click', () => {
+        if (state.mode === 'paused') togglePause();
+        else start();
+      });
+
+      resize();
+      updateHud();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
